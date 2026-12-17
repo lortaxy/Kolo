@@ -71,6 +71,11 @@ export function useRide(geo: GeoState, store: Pick<Store, 'notify' | 'addHistory
     setManualPickup(await reverseGeocode(point));
   }, []);
 
+  const setPickup = useCallback((place: Place) => {
+    setManualPickup(place);
+    setPickingPickup(false);
+  }, []);
+
   const useCurrentLocation = useCallback(() => {
     setManualPickup(null);
     setPickingPickup(false);
@@ -90,7 +95,7 @@ export function useRide(geo: GeoState, store: Pick<Store, 'notify' | 'addHistory
   }, [dismiss]);
 
   return {
-    pickup, manualPickup, pickingPickup, setPickingPickup, setPickupFromMap, useCurrentLocation,
+    pickup, manualPickup, pickingPickup, setPickingPickup, setPickup, setPickupFromMap, useCurrentLocation,
     destination, setDestination, route, quote, planState, planError, retryPlan: () => setAttempt((n) => n + 1),
     selected, setSelected, etas, sim, simError, retrySim,
     booking, trackerRef, bookRide, cancelBooking: cancel, finishBooking,

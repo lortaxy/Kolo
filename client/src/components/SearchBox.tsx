@@ -10,17 +10,22 @@ interface Props {
   near: LatLng | null;
   onSelect: (place: Place) => void;
   autoFocus?: boolean;
+  initialValue?: string;
 }
 
 type State = { status: 'idle' | 'loading' | 'done' | 'error'; places: Place[]; error?: string };
 
 /** Destination search with debounced autocomplete and keyboard navigation. */
-export function SearchBox({ label, placeholder, near, onSelect, autoFocus }: Props) {
-  const [query, setQuery] = useState('');
+export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initialValue = '' }: Props) {
+  const [query, setQuery] = useState(initialValue);
   const [state, setState] = useState<State>({ status: 'idle', places: [] });
   const [active, setActive] = useState(0);
   const debounced = useDebounced(query.trim(), 350);
   const listId = useId();
+
+  useEffect(() => {
+    setQuery(initialValue);
+  }, [initialValue]);
 
   useEffect(() => {
     if (debounced.length < 2) {

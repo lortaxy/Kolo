@@ -53,9 +53,13 @@ export function PlanTrip({ ride, geo, demoLocation, onUseDemoLocation, saved, re
       <section className="pickup" aria-label="Pickup">
         <span className="pickup-dot" />
         <div className="pickup-text">
-          <small>Pickup</small>
-          <strong>{ride.pickup.label}</strong>
-          {ride.pickup.sublabel && <small>{ride.pickup.sublabel}</small>}
+          <SearchBox
+            label="Pickup"
+            placeholder="Pickup address"
+            near={ride.pickup}
+            initialValue={ride.pickup.label}
+            onSelect={ride.setPickup}
+          />
         </div>
         <div className="pickup-actions">
           <button className={`chip ${ride.pickingPickup ? 'on' : ''}`} onClick={() => ride.setPickingPickup(!ride.pickingPickup)}>
