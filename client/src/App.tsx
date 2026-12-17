@@ -80,7 +80,6 @@ function Shell() {
   return (
     <div className="app">
       <MapView
-        theme={resolvedTheme}
         user={geo.position}
         accuracyM={geo.accuracyM}
         pickup={ride.pickup}

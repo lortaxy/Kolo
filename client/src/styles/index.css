@@ -195,9 +195,6 @@ button.list-item:hover { background: var(--surface-2); }
 .dp-top { display: flex; justify-content: space-between; gap: 16px; }
 .dp-eta { font: 700 18px var(--font-display); color: var(--accent); margin-top: 2px; }
 .dp-demo { margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 6px; }
-/* Keyless dark mode: invert the standard OSM tiles. */
-.invert-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.7); }
-[data-theme='dark'] .leaflet-container { background: #0b1220; }
 [data-theme='dark'] .leaflet-bar a { background: var(--surface); color: var(--ink); border-color: var(--line); }
 .leaflet-bottom { z-index: 400; }
 

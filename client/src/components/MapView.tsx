@@ -7,22 +7,17 @@ import { etaMinutes, type DriverSimulation } from '../lib/simulation';
 import { useRaf } from '../hooks/useRaf';
 import type { CategoryId, Driver, LatLng, RouteInfo } from '../types';
 
-/**
- * Tiles work without any key by default (OpenStreetMap's public tile server, fine for development and light use;
- * dark mode is a CSS inversion of the same tiles). If VITE_CARTO_API_KEY is set, the nicer CARTO basemaps are used.
- */
+/** Tiles work without any key by default; if VITE_CARTO_API_KEY is set, CARTO's voyager basemap is used. */
 const CARTO_KEY = import.meta.env.VITE_CARTO_API_KEY as string | undefined;
 const TILES = CARTO_KEY
   ? {
-      light: `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
-      dark: `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+      url: `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
       subdomains: 'abcd',
     }
   : {
-      light: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      dark: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       subdomains: 'abc',
     };
@@ -33,7 +28,6 @@ export interface MapInset {
 }
 
 interface Props {
-  theme: 'light' | 'dark';
   user: LatLng | null;
   accuracyM: number | null;
   pickup: LatLng;
@@ -87,7 +81,7 @@ export function MapView(props: Props) {
   const live = useRef(props);
   live.current = props;
 
-  const { theme, user, accuracyM, pickup, destination, route, approach, sim, category, trackedDriver, pickingPickup, lockPickup, recenterToken } = props;
+  const { user, accuracyM, pickup, destination, route, approach, sim, category, trackedDriver, pickingPickup, lockPickup, recenterToken } = props;
 
   const focus = (points: [number, number][], maxZoom = 16) => {
     const { inset } = live.current;
@@ -116,9 +110,8 @@ export function MapView(props: Props) {
   useEffect(() => {
     const map = mapRef.current!;
     tileRef.current?.remove();
-    tileRef.current = L.tileLayer(TILES[theme], { attribution: TILES.attribution, subdomains: TILES.subdomains, maxZoom: 19 }).addTo(map);
-    containerRef.current?.classList.toggle('invert-tiles', theme === 'dark' && !CARTO_KEY);
-  }, [theme]);
+    tileRef.current = L.tileLayer(TILES.url, { attribution: TILES.attribution, subdomains: TILES.subdomains, maxZoom: 19 }).addTo(map);
+  }, []);
 
   useEffect(() => {
     containerRef.current?.classList.toggle('picking', pickingPickup);
@@ -175,12 +168,12 @@ export function MapView(props: Props) {
     if (!info) return;
     const dash = dashed || info.source === 'estimate' ? '2 10' : undefined;
     l[key] = L.layerGroup([
-      L.polyline(info.coords, { color: theme === 'dark' ? '#0B1220' : '#fff', weight: 9, opacity: 0.9, lineCap: 'round', interactive: false }),
+      L.polyline(info.coords, { color: '#fff', weight: 9, opacity: 0.9, lineCap: 'round', interactive: false }),
       L.polyline(info.coords, { color, weight: 5, dashArray: dash, lineCap: 'round', lineJoin: 'round', interactive: false }),
     ]).addTo(mapRef.current!);
   };
-  useEffect(() => drawPath('route', route, theme === 'dark' ? '#8EA0FF' : '#3D5AFE', false), [route, theme]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => drawPath('approach', approach, '#FFB020', true), [approach, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => drawPath('route', route, '#3D5AFE', false), [route]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => drawPath('approach', approach, '#FFB020', true), [approach]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- camera
   const pickupKey = `${pickup.lat.toFixed(3)},${pickup.lon.toFixed(3)}`;
