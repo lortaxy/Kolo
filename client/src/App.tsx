@@ -31,9 +31,7 @@ function Shell() {
   const { settings, setSettings, resolvedTheme, notifications } = store;
   const geo = useGeolocation(settings.liveTracking);
   const ride = useRide(geo, store);
-  const [demoLocation, setDemoLocation] = useState(false);
   const [view, setView] = useState<ViewId>('ride');
-  const [recenterToken, setRecenterToken] = useState(0);
 
   // Keep map padding in sync with the floating panel / bottom sheet.
   const panelRef = useRef<HTMLElement>(null);
@@ -66,12 +64,9 @@ function Shell() {
 
   const gpsLabel = { idle: 'Not asked', requesting: 'Asking…', granted: 'Allowed', denied: 'Blocked', unavailable: 'Unavailable' }[geo.status];
 
-  const rideContent = booking ? <TripCard ride={ride} /> : ride.destination ? <ChooseRide ride={ride} /> : (
+  const rideContent = booking ? <TripCard ride={ride} /> : ride.pickup && ride.destination ? <ChooseRide ride={ride} /> : (
     <PlanTrip
       ride={ride}
-      geo={geo}
-      demoLocation={demoLocation}
-      onUseDemoLocation={() => setDemoLocation(true)}
       saved={store.saved}
       recents={store.recents}
       onNavigate={setView}
@@ -81,8 +76,6 @@ function Shell() {
   return (
     <div className="app">
       <MapView
-        user={geo.position}
-        accuracyM={geo.accuracyM}
         pickup={ride.pickup}
         destination={ride.destination}
         route={ride.route}
@@ -93,12 +86,11 @@ function Shell() {
         trackedDriver={trackedDriver}
         pickingPickup={ride.pickingPickup}
         lockPickup={booking !== null}
-        recenterToken={recenterToken}
         inset={inset}
         onPick={ride.setPickupFromMap}
       />
 
-      <button className="fab" onClick={() => (geo.status === 'granted' ? setRecenterToken((n) => n + 1) : geo.request())} aria-label="Centre map on my location">
+      <button className="fab" onClick={ride.useCurrentLocation} aria-label="Use my current location as pickup">
         <Icon name="locate" />
       </button>
       <span className="demo-badge">Demo · simulated drivers</span>
@@ -122,13 +114,48 @@ function Shell() {
           {view === 'ride' && (
             <div className="stack">
               {!booking && (
-                <SearchBox
-                  label="Destination"
-                  placeholder="Where to?"
-                  near={ride.pickup}
-                  initialValue={ride.destination?.label ?? ''}
-                  onSelect={ride.setDestination}
-                />
+                <>
+                  <section className="pickup" aria-label="Pickup">
+                    <span className="pickup-dot" />
+                    <div className="pickup-text">
+                      <SearchBox
+                        label="Pickup"
+                        placeholder="Pickup address"
+                        near={null}
+                        initialValue={ride.pickup?.label ?? ''}
+                        value={ride.pickupInput}
+                        onValueChange={ride.updatePickupInput}
+                        onSelect={ride.setPickup}
+                        onFocus={() => {
+                          ride.setPickingPickup(false);
+                          return true;
+                        }}
+                      />
+                    </div>
+                    <div className="pickup-actions">
+                      <button className={`chip ${ride.pickingPickup ? 'on' : ''}`} onClick={() => ride.setPickingPickup(!ride.pickingPickup)}>
+                        {ride.pickingPickup ? 'Tap the map…' : 'Set on map'}
+                      </button>
+                      <button className="chip" onClick={ride.useCurrentLocation}>
+                        <Icon name="locate" size={14} /> Current
+                      </button>
+                    </div>
+                  </section>
+                  <SearchBox
+                    label="Destination"
+                    placeholder="Where to?"
+                    near={ride.pickup}
+                    initialValue={ride.destination?.label ?? ''}
+                    value={ride.destinationInput}
+                    onValueChange={ride.updateDestinationInput}
+                    onSelect={ride.setDestination}
+                    onFocus={() => {
+                      if (ride.pickup) return true;
+                      store.notify('Pickup required', 'Enter or select your pickup location before choosing a destination.', 'warning');
+                      return false;
+                    }}
+                  />
+                </>
               )}
               {rideContent}
             </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getQuote, getRoute, reverseGeocode } from '../services/api';
 import type { CategoryId, LatLng, Place, Quote, RouteInfo } from '../types';
 import type { GeoState } from './useGeolocation';
@@ -6,23 +6,20 @@ import { useBooking } from './useBooking';
 import { useDriverSim } from './useDriverSim';
 import type { Store } from '../store/AppStore';
 
-export const DEMO_START: Place = { id: 'demo-start', label: 'Ban Jelačić Square', sublabel: 'Demo start point, Zagreb', lat: 45.8131, lon: 15.9775 };
-
 type PlanState = 'idle' | 'loading' | 'ready' | 'error';
 
 /** Owns the whole ride flow: pickup, destination, route, quote, nearby drivers and the booking. */
 export function useRide(geo: GeoState, store: Pick<Store, 'notify' | 'addHistory' | 'addRecent'>) {
   const { notify, addHistory, addRecent } = store;
 
-  const currentPlace = useMemo<Place>(
-    () => (geo.position ? { id: 'current', label: 'Current location', ...geo.position } : DEMO_START),
-    [geo.position],
-  );
-  const [manualPickup, setManualPickup] = useState<Place | null>(null);
+  const [pickup, setPickup] = useState<Place | null>(null);
+  const [pickupInput, setPickupInput] = useState('');
+  const [destinationInput, setDestinationInput] = useState('');
   const [pickingPickup, setPickingPickup] = useState(false);
-  const pickup = manualPickup ?? currentPlace;
-
   const [destination, setDestination] = useState<Place | null>(null);
+  const [followCurrentLocation, setFollowCurrentLocation] = useState(false);
+  const pendingCurrentLocation = useRef(false);
+  const pickupSelectionId = useRef(0);
   const [route, setRoute] = useState<RouteInfo | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [planState, setPlanState] = useState<PlanState>('idle');
@@ -35,10 +32,10 @@ export function useRide(geo: GeoState, store: Pick<Store, 'notify' | 'addHistory
   const bookingActive = useRef(false);
   bookingActive.current = booking !== null;
 
-  const pickupKey = `${pickup.lat.toFixed(3)},${pickup.lon.toFixed(3)}`;
+  const pickupKey = pickup ? `${pickup.lat},${pickup.lon}` : '';
   useEffect(() => {
     if (bookingActive.current) return; // route is frozen while a ride is in progress
-    if (!destination) {
+    if (!pickup || !destination) {
       setRoute(null);
       setQuote(null);
       setPlanState('idle');
@@ -64,39 +61,115 @@ export function useRide(geo: GeoState, store: Pick<Store, 'notify' | 'addHistory
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickupKey, destination?.id, attempt]);
 
+  useEffect(() => {
+    if (pendingCurrentLocation.current && geo.position) {
+      pendingCurrentLocation.current = false;
+      setFollowCurrentLocation(true);
+      setPickup({ id: 'current', label: 'Current location', ...geo.position });
+      setPickupInput('Current location');
+      setDestination(null);
+      setDestinationInput('');
+    } else if (pendingCurrentLocation.current && ['denied', 'unavailable'].includes(geo.status)) {
+      pendingCurrentLocation.current = false;
+      notify('Current location unavailable', 'Enter your pickup address or allow location access and try again.', 'warning');
+    }
+  }, [geo.position, geo.status, notify]);
+
+  useEffect(() => {
+    if (!followCurrentLocation || !geo.position) return;
+    setPickup({ id: 'current', label: 'Current location', ...geo.position });
+  }, [followCurrentLocation, geo.position]);
+
   const setPickupFromMap = useCallback(async (point: LatLng) => {
+    const selectionId = ++pickupSelectionId.current;
+    pendingCurrentLocation.current = false;
     const id = `pin-${point.lat.toFixed(5)},${point.lon.toFixed(5)}`;
-    setManualPickup({ id, label: 'Locating address…', ...point });
+    setFollowCurrentLocation(false);
+    setPickup({ id, label: 'Locating address…', ...point });
+    setPickupInput('Locating address…');
+    setDestination(null);
+    setDestinationInput('');
     setPickingPickup(false);
-    setManualPickup(await reverseGeocode(point));
+    const place = await reverseGeocode(point);
+    if (selectionId !== pickupSelectionId.current) return;
+    setPickup(place);
+    setPickupInput(place.label);
   }, []);
 
-  const setPickup = useCallback((place: Place) => {
-    setManualPickup(place);
+  const selectPickup = useCallback((place: Place) => {
+    pickupSelectionId.current += 1;
+    pendingCurrentLocation.current = false;
+    setFollowCurrentLocation(false);
+    setPickup(place);
+    setPickupInput(place.label);
+    setDestination(null);
+    setDestinationInput('');
     setPickingPickup(false);
   }, []);
 
   const useCurrentLocation = useCallback(() => {
-    setManualPickup(null);
+    pickupSelectionId.current += 1;
+    pendingCurrentLocation.current = false;
     setPickingPickup(false);
-    if (geo.status !== 'granted') geo.request();
-  }, [geo]);
+    if (geo.position) {
+      setFollowCurrentLocation(true);
+      setPickup({ id: 'current', label: 'Current location', ...geo.position });
+      setPickupInput('Current location');
+      setDestination(null);
+      setDestinationInput('');
+    } else {
+      pendingCurrentLocation.current = true;
+      geo.request();
+    }
+  }, [geo.position, geo.request]);
+
+  const updatePickupInput = useCallback((value: string) => {
+    pickupSelectionId.current += 1;
+    pendingCurrentLocation.current = false;
+    setPickupInput(value);
+    setFollowCurrentLocation(false);
+    if (pickup && value.trim() !== pickup.label) {
+      setPickup(null);
+      setDestination(null);
+      setDestinationInput('');
+    }
+  }, [pickup]);
+
+  const updateDestinationInput = useCallback((value: string) => {
+    setDestinationInput(value);
+    if (destination && value.trim() !== destination.label) setDestination(null);
+  }, [destination]);
+
+  const selectDestination = useCallback((place: Place | null) => {
+    if (!place) {
+      setDestination(null);
+      setDestinationInput('');
+      return;
+    }
+    if (!pickup) {
+      notify('Pickup required', 'Enter or select your pickup location before choosing a destination.', 'warning');
+      return;
+    }
+    setDestination(place);
+    setDestinationInput(place.label);
+  }, [pickup, notify]);
 
   const bookRide = useCallback(() => {
     const option = quote?.options.find((o) => o.id === selected);
-    if (!option || !route || !destination || !quote) return;
+    if (!option || !route || !pickup || !destination || !quote) return;
     addRecent(destination);
     book({ pickup, destination, route, option, currency: quote.currency, category: selected });
-  }, [quote, selected, route, destination, pickup, book, addRecent]);
+  }, [quote, selected, route, pickup, destination, book, addRecent]);
 
   const finishBooking = useCallback(() => {
     dismiss();
     setDestination(null);
+    setDestinationInput('');
   }, [dismiss]);
 
   return {
-    pickup, manualPickup, pickingPickup, setPickingPickup, setPickup, setPickupFromMap, useCurrentLocation,
-    destination, setDestination, route, quote, planState, planError, retryPlan: () => setAttempt((n) => n + 1),
+    pickup, pickupInput, updatePickupInput, pickingPickup, setPickingPickup, setPickup: selectPickup, setPickupFromMap, useCurrentLocation,
+    destination, destinationInput, updateDestinationInput, setDestination: selectDestination, route, quote, planState, planError, retryPlan: () => setAttempt((n) => n + 1),
     selected, setSelected, etas, sim, simError, retrySim,
     booking, trackerRef, bookRide, cancelBooking: cancel, finishBooking,
   };

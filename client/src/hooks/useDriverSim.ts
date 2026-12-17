@@ -17,7 +17,13 @@ export function useDriverSim(pickup: LatLng | null) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!pickup) return;
+    if (!pickup) {
+      simRef.current = null;
+      setSim(null);
+      setEtas({});
+      setError(null);
+      return;
+    }
     const current = simRef.current;
     if (current && haversineM(current.center, pickup) < 500) return;
 

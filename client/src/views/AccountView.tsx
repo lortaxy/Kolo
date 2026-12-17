@@ -42,7 +42,7 @@ export function AccountView({ store, gpsStatus }: { store: Store; gpsStatus: str
           ))}
         </div>
         <label className="row between switch-row">
-          <span>Follow my GPS live<small>Updates your pickup as you move</small></span>
+          <span>Follow my GPS live<small>Updates your pickup after you choose Current</small></span>
           <input type="checkbox" role="switch" checked={settings.liveTracking} onChange={(e) => setSettings({ ...settings, liveTracking: e.target.checked })} />
         </label>
         <div className="row between"><span>Location access</span><span className="tag">{gpsStatus}</span></div>

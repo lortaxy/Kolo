@@ -7,7 +7,7 @@ interface Props {
   setSaved: (next: SavedPlaces) => void;
   recents: Place[];
   clearRecents: () => void;
-  near: LatLng;
+  near: LatLng | null;
 }
 
 const SLOTS: { key: keyof SavedPlaces; label: string; icon: IconName }[] = [

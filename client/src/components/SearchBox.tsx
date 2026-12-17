@@ -11,21 +11,26 @@ interface Props {
   onSelect: (place: Place) => void;
   autoFocus?: boolean;
   initialValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  onFocus?: () => boolean;
 }
 
 type State = { status: 'idle' | 'loading' | 'done' | 'error'; places: Place[]; error?: string };
 
 /** Destination search with debounced autocomplete and keyboard navigation. */
-export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initialValue = '' }: Props) {
-  const [query, setQuery] = useState(initialValue);
+export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initialValue = '', value, onValueChange, onFocus }: Props) {
+  const [internalQuery, setInternalQuery] = useState(initialValue);
+  const query = value ?? internalQuery;
+  const setQuery = (next: string) => value === undefined ? setInternalQuery(next) : onValueChange?.(next);
   const [state, setState] = useState<State>({ status: 'idle', places: [] });
   const [active, setActive] = useState(0);
   const debounced = useDebounced(query.trim(), 350);
   const listId = useId();
 
   useEffect(() => {
-    setQuery(initialValue);
-  }, [initialValue]);
+    if (value === undefined) setInternalQuery(initialValue);
+  }, [initialValue, value]);
 
   useEffect(() => {
     if (debounced.length < 2 || debounced === initialValue.trim()) {
@@ -47,7 +52,7 @@ export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initi
   }, [debounced, initialValue]);
 
   const choose = (place: Place) => {
-    setQuery(place.label);
+    setQuery(value === undefined ? '' : place.label);
     setState({ status: 'idle', places: [] });
     onSelect(place);
   };
@@ -60,7 +65,7 @@ export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initi
     if (e.key === 'Escape') setQuery('');
   };
 
-  const showList = query.trim().length >= 2;
+  const showList = query.trim().length >= 2 && query.trim() !== initialValue.trim();
 
   return (
     <div className="search">
@@ -78,6 +83,9 @@ export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initi
           autoFocus={autoFocus}
           autoComplete="off"
           onChange={(e) => setQuery(e.target.value)}
+          onFocus={(e) => {
+            if (onFocus && !onFocus()) e.currentTarget.blur();
+          }}
           onKeyDown={onKeyDown}
         />
       </label>

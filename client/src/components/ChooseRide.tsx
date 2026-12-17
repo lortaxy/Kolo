@@ -35,7 +35,7 @@ export function ChooseRide({ ride }: { ride: Ride }) {
     <div className="stack">
       <section className="trip-summary">
         <div className="grow">
-          <small>{pickup.label}</small>
+          <small>{pickup?.label}</small>
           <strong>{destination?.label}</strong>
           <small>
             {formatDistance(route.distanceM)} · {formatDuration(route.durationS)}

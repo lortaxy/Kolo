@@ -28,9 +28,7 @@ export interface MapInset {
 }
 
 interface Props {
-  user: LatLng | null;
-  accuracyM: number | null;
-  pickup: LatLng;
+  pickup: LatLng | null;
   destination: LatLng | null;
   route: RouteInfo | null;
   approach: RouteInfo | null;
@@ -41,7 +39,6 @@ interface Props {
   trackedDriver: Driver | null;
   pickingPickup: boolean;
   lockPickup: boolean;
-  recenterToken: number;
   inset: MapInset;
   onPick: (point: LatLng) => void;
 }
@@ -50,7 +47,6 @@ const divIcon = (html: string, size: [number, number], anchor: [number, number])
   L.divIcon({ className: 'kolo-icon', html, iconSize: size, iconAnchor: anchor, popupAnchor: [0, -anchor[1] + 6] });
 
 const ICONS = {
-  user: divIcon('<div class="user-dot"><span class="pulse"></span><span class="dot"></span></div>', [24, 24], [12, 12]),
   pickup: divIcon('<div class="pin pin-pickup"></div>', [30, 40], [15, 38]),
   destination: divIcon('<div class="pin pin-dest"></div>', [30, 40], [15, 38]),
 };
@@ -75,13 +71,13 @@ export function MapView(props: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileRef = useRef<L.TileLayer | null>(null);
-  const layers = useRef<{ user?: L.Marker; accuracy?: L.Circle; pickup?: L.Marker; destination?: L.Marker; route?: L.LayerGroup; approach?: L.LayerGroup; tracked?: L.Marker }>({});
+  const layers = useRef<{ pickup?: L.Marker; destination?: L.Marker; route?: L.LayerGroup; approach?: L.LayerGroup; tracked?: L.Marker }>({});
   const driverMarkers = useRef(new Map<string, L.Marker>());
   // Latest props for long-lived Leaflet callbacks.
   const live = useRef(props);
   live.current = props;
 
-  const { user, accuracyM, pickup, destination, route, approach, sim, category, trackedDriver, pickingPickup, lockPickup, recenterToken } = props;
+  const { pickup, destination, route, approach, sim, category, trackedDriver, pickingPickup, lockPickup } = props;
 
   const focus = (points: [number, number][], maxZoom = 16) => {
     const { inset } = live.current;
@@ -95,7 +91,7 @@ export function MapView(props: Props) {
 
   // --- map lifecycle
   useEffect(() => {
-    const map = L.map(containerRef.current!, { zoomControl: false, attributionControl: true }).setView([live.current.pickup.lat, live.current.pickup.lon], 15);
+    const map = L.map(containerRef.current!, { zoomControl: false, attributionControl: true }).setView([20, 0], 2);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     map.on('click', (e) => live.current.pickingPickup && live.current.onPick({ lat: e.latlng.lat, lon: e.latlng.lng }));
     mapRef.current = map;
@@ -117,28 +113,15 @@ export function MapView(props: Props) {
     containerRef.current?.classList.toggle('picking', pickingPickup);
   }, [pickingPickup]);
 
-  // --- user position
-  useEffect(() => {
-    const map = mapRef.current!;
-    const l = layers.current;
-    if (!user) {
-      l.user?.remove();
-      l.accuracy?.remove();
-      l.user = l.accuracy = undefined;
-      return;
-    }
-    const latlng: L.LatLngExpression = [user.lat, user.lon];
-    if (l.user) l.user.setLatLng(latlng);
-    else l.user = L.marker(latlng, { icon: ICONS.user, interactive: false, zIndexOffset: 200 }).addTo(map);
-    const radius = Math.min(accuracyM ?? 0, 200);
-    if (l.accuracy) l.accuracy.setLatLng(latlng).setRadius(radius);
-    else l.accuracy = L.circle(latlng, { radius, weight: 0, fillColor: '#3D5AFE', fillOpacity: 0.1, interactive: false }).addTo(map);
-  }, [user, accuracyM]);
-
   // --- pickup (draggable) and destination markers
   useEffect(() => {
     const map = mapRef.current!;
     const l = layers.current;
+    if (!pickup) {
+      l.pickup?.remove();
+      l.pickup = undefined;
+      return;
+    }
     const latlng: L.LatLngExpression = [pickup.lat, pickup.lon];
     if (!l.pickup) {
       l.pickup = L.marker(latlng, { icon: ICONS.pickup, draggable: true, zIndexOffset: 300, title: 'Pickup – drag to move' }).addTo(map);
@@ -176,19 +159,14 @@ export function MapView(props: Props) {
   useEffect(() => drawPath('approach', approach, '#FFB020', true), [approach]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- camera
-  const pickupKey = `${pickup.lat.toFixed(3)},${pickup.lon.toFixed(3)}`;
+  const pickupKey = pickup ? `${pickup.lat.toFixed(3)},${pickup.lon.toFixed(3)}` : '';
   useEffect(() => {
     if (route) focus(route.coords);
-    else focus([[pickup.lat, pickup.lon]]);
+    else if (pickup) focus([[pickup.lat, pickup.lon]]);
   }, [route, pickupKey, props.inset.left, props.inset.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (approach) focus([...approach.coords, [pickup.lat, pickup.lon]]);
-  }, [approach]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (recenterToken === 0) return;
-    const target = user ?? pickup;
-    focus([[target.lat, target.lon]], 17);
-  }, [recenterToken]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (approach && pickup) focus([...approach.coords, [pickup.lat, pickup.lon]]);
+  }, [approach, pickupKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- animated cars (read straight from the simulation every frame)
   useRaf(() => {
@@ -207,7 +185,7 @@ export function MapView(props: Props) {
       let marker = markers.get(id);
       if (!marker) {
         marker = L.marker([d.lat, d.lon], { icon: carIcon(d.category), keyboard: false, zIndexOffset: 100 })
-          .bindPopup(() => popupHtml(d, etaMinutes(d, live.current.pickup)), { className: 'kolo-popup', closeButton: false })
+          .bindPopup(() => popupHtml(d, live.current.pickup ? etaMinutes(d, live.current.pickup) : null), { className: 'kolo-popup', closeButton: false })
           .addTo(map);
         markers.set(id, marker);
       } else {
@@ -234,5 +212,5 @@ export function MapView(props: Props) {
     }
   });
 
-  return <div ref={containerRef} className="map" role="application" aria-label="Map showing your location, route and nearby demo drivers" />;
+  return <div ref={containerRef} className="map" role="application" aria-label="Map for pickup and destination" />;
 }
