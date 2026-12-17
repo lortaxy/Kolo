@@ -57,7 +57,7 @@ export function PlanTrip({ ride, geo, demoLocation, onUseDemoLocation, saved, re
             label="Pickup"
             placeholder="Pickup address"
             near={ride.pickup}
-            initialValue={ride.pickup.label}
+            initialValue={ride.pickup.id === 'demo-start' ? '' : ride.pickup.label}
             onSelect={ride.setPickup}
           />
         </div>
@@ -72,8 +72,6 @@ export function PlanTrip({ ride, geo, demoLocation, onUseDemoLocation, saved, re
           )}
         </div>
       </section>
-
-      <SearchBox label="Destination" placeholder="Where to?" near={ride.pickup} onSelect={ride.setDestination} />
 
       <div className="chips" aria-label="Saved places">
         {savedEntries.map(({ key, label, icon }) => (

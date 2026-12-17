@@ -4,6 +4,7 @@ import { Icon, type IconName } from './components/Icon';
 import { Logo } from './components/Logo';
 import { MapView } from './components/MapView';
 import { PlanTrip } from './components/PlanTrip';
+import { SearchBox } from './components/SearchBox';
 import { Toasts } from './components/Toasts';
 import { TripCard } from './components/TripCard';
 import { useGeolocation } from './hooks/useGeolocation';
@@ -118,7 +119,20 @@ function Shell() {
         </header>
 
         <main className="panel-body">
-          {view === 'ride' && rideContent}
+          {view === 'ride' && (
+            <div className="stack">
+              {!booking && (
+                <SearchBox
+                  label="Destination"
+                  placeholder="Where to?"
+                  near={ride.pickup}
+                  initialValue={ride.destination?.label ?? ''}
+                  onSelect={ride.setDestination}
+                />
+              )}
+              {rideContent}
+            </div>
+          )}
           {view === 'activity' && <ActivityView history={store.history} onBook={() => setView('ride')} />}
           {view === 'places' && <PlacesView saved={store.saved} setSaved={store.setSaved} recents={store.recents} clearRecents={store.clearRecents} near={ride.pickup} />}
           {view === 'account' && <AccountView store={store} gpsStatus={gpsLabel} />}

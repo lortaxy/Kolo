@@ -28,7 +28,7 @@ export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initi
   }, [initialValue]);
 
   useEffect(() => {
-    if (debounced.length < 2) {
+    if (debounced.length < 2 || debounced === initialValue.trim()) {
       setState({ status: 'idle', places: [] });
       return;
     }
@@ -44,11 +44,10 @@ export function SearchBox({ label, placeholder, near, onSelect, autoFocus, initi
       });
     return () => controller.abort();
     // `near` is only a bias; re-running on every GPS tick would spam the geocoder.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced]);
+  }, [debounced, initialValue]);
 
   const choose = (place: Place) => {
-    setQuery('');
+    setQuery(place.label);
     setState({ status: 'idle', places: [] });
     onSelect(place);
   };
