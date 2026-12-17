@@ -1,0 +1,13 @@
+{
+  "name": "kolo",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Kolo – ride-hailing prototype with a real map, real GPS and simulated drivers (fully static)",
+  "workspaces": ["client"],
+  "scripts": {
+    "dev": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "preview": "npm run preview -w client",
+    "typecheck": "npm run typecheck -w client"
+  }
+}
